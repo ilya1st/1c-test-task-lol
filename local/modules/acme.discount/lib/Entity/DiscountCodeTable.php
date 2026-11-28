@@ -1,0 +1,67 @@
+<?php
+
+namespace Acme\Discount\Entity;
+
+use Bitrix\Main\ORM\Data\DataTable;
+use Bitrix\Main\ORM\Field\DatetimeField;
+use Bitrix\Main\ORM\Field\IntegerField;
+use Bitrix\Main\ORM\Field\StringField;
+
+/**
+ * Storage of the issued discount codes: one row per issued code.
+ *
+ * Times are kept in UTC (the application writes gmdate() values), which keeps
+ * the "1 hour" / "3 hours" windows independent of the DB server time zone.
+ */
+class DiscountCodeTable extends DataTable
+{
+    public const TABLE_NAME = 'acme_discount_code';
+
+    public static function getTableName(): string
+    {
+        return self::TABLE_NAME;
+    }
+
+    /**
+     * CODE is stored normalized: uppercase A-Z0-9 without separators, dashes
+     * are added on display only. This makes the check form tolerant to
+     * "a1b2-c3d4", "a1b2c3d4", "A1B2 C3D4" and to the wrong case.
+     */
+    public static function getMap(): array
+    {
+        return [
+            new IntegerField('ID', ['primary' => true, 'readonly' => true]),
+            // b_user.ID inside a Bitrix installation; a plain int in the standalone demo.
+            new IntegerField('USER_ID', ['required' => true, 'nullable' => false]),
+            new StringField('CODE', ['required' => true, 'nullable' => false, 'size' => 32]),
+            new IntegerField('DISCOUNT_PERCENT', ['required' => true, 'nullable' => false]),
+            new DatetimeField('CREATED_AT', [
+                'required' => true,
+                'nullable' => false,
+                'default_value' => 'CURRENT_TIMESTAMP',
+            ]),
+        ];
+    }
+
+    /**
+     * Indexes of the table. Declared next to the map so the whole structure
+     * lives in one place; SchemaGenerator turns them into engine-specific DDL,
+     * both for the Bitrix installer and for bin/migrate.php.
+     */
+    public static function getIndexes(): array
+    {
+        return [
+            // A code is globally unique and is always looked up by its value.
+            [
+                'name' => 'ux_acme_discount_code',
+                'columns' => ['CODE'],
+                'unique' => true,
+            ],
+            // findRecentByUser(): USER_ID equality + CREATED_AT range/order.
+            [
+                'name' => 'ix_acme_discount_user_created',
+                'columns' => ['USER_ID', 'CREATED_AT'],
+            ],
+        ];
+    }
+}

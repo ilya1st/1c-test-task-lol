@@ -1,0 +1,56 @@
+version: "3.8"
+
+# Хостовый PostgreSQL (127.0.0.1:5432) недоступен из контейнера напрямую,
+# поэтому он берётся через host.docker.internal (host-gateway).
+x-env: &env
+  DB_HOST: ${DB_HOST:-host.docker.internal}
+  DB_PORT: ${DB_PORT:-5432}
+  DB_NAME: ${DB_NAME:-acme_discount}
+  DB_USER: ${DB_USER:-postgres}
+  DB_PASSWORD: ${DB_PASSWORD:-postgres}
+
+services:
+  web:
+    build: ./docker
+    command: php -S 0.0.0.0:8010 -t /var/www/html /var/www/html/router.php
+    volumes:
+      - ./:/var/www/html
+    ports:
+      - "8010:8010"
+    extra_hosts:
+      - "host.docker.internal:host-gateway"
+    environment: *env
+
+  # docker-compose run --rm migrate   — создать структуру
+  # docker-compose run --rm seed      — залить тестовые данные
+  # docker-compose run --rm test      — прогнать PHPUnit
+  migrate:
+    build: ./docker
+    entrypoint: ["php", "bin/migrate.php"]
+    command: []
+    volumes:
+      - ./:/var/www/html
+    extra_hosts:
+      - "host.docker.internal:host-gateway"
+    environment: *env
+
+  seed:
+    build: ./docker
+    entrypoint: ["php", "bin/seed.php"]
+    command: []
+    volumes:
+      - ./:/var/www/html
+    extra_hosts:
+      - "host.docker.internal:host-gateway"
+    environment: *env
+
+  test:
+    build: ./docker
+    command: ["vendor/bin/phpunit", "--colors=always"]
+    volumes:
+      - ./:/var/www/html
+    extra_hosts:
+      - "host.docker.internal:host-gateway"
+    environment:
+      <<: *env
+      DB_NAME: ${DB_NAME_TEST:-acme_discount_test}
