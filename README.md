@@ -61,6 +61,7 @@ local/modules/acme.discount/        модуль — его можно цели�
 local/components/acme/discount.code/   компонент страницы + шаблон + lang-файл
 discount/index.php                     страница, вызывает компонент
 bin/migrate.php  bin/seed.php          скрипты структуры и тестовых данных (standalone)
+dev/db_init.php                      чтение конфигурации БД из окружения + создание базы
 db/schema.postgresql.sql               сгенерированный DDL для PostgreSQL
 dev/                                   обвязка без CMS: автозагрузка + заглушки классов D7
 docker/  docker-compose.yml            PHP 8.2, pdo_pgsql, монтирование текущей папки
