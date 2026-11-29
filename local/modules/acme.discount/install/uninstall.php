@@ -24,6 +24,11 @@ class acme_discount_uninstall extends CModule
             return false;
         }
 
+        DeleteDirFiles(
+            __DIR__ . '/services',
+            $_SERVER['DOCUMENT_ROOT'] . '/bitrix/services'
+        );
+
         \Bitrix\Main\Config\Option::delete($this->MODULE_ID);
 
         UnRegisterModule($this->MODULE_ID);
