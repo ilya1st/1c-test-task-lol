@@ -109,6 +109,12 @@ final class SchemaGenerator
         );
 
         $isPrimary = ($attributes['primary'] ?? false) || $name === 'ID';
+        // The real ORM keeps nullable outside getAttributes() (isNullable()),
+        // while plain arrays/harness fields expose it as an attribute.
+        $nullable = method_exists($field, 'isNullable')
+            ? (bool)$field->isNullable()
+            : (bool)($attributes['nullable'] ?? true);
+
         $definition = self::ident($name, $engine) . ' ';
 
         if ($isPrimary && $engine === self::ENGINE_POSTGRESQL) {
@@ -116,8 +122,8 @@ final class SchemaGenerator
         } elseif ($isPrimary) {
             $definition .= sprintf('%s NOT NULL AUTO_INCREMENT PRIMARY KEY', $type);
         } else {
-            $definition .= self::plainType($shortName, $type, $attributes);
-            if (!($attributes['nullable'] ?? true)) {
+            $definition .= self::plainType($shortName, $type, $attributes, $engine);
+            if (!$nullable) {
                 $definition .= ' NOT NULL';
             }
             $default = $attributes['default_value'] ?? null;
@@ -131,10 +137,17 @@ final class SchemaGenerator
         return $definition;
     }
 
-    private static function plainType(string $shortName, string $sql, array $attributes): string
+    private static function plainType(string $shortName, string $sql, array $attributes, string $engine): string
     {
         if ($shortName === 'StringField') {
             return sprintf('varchar(%d)', (int)($attributes['size'] ?? 255));
+        }
+
+        // MySQL TIMESTAMP is both limited to 2038 and silently rewrites the
+        // first such column into "ON UPDATE CURRENT_TIMESTAMP" under some
+        // server configs; DATETIME has neither problem.
+        if ($shortName === 'DatetimeField' && $engine === self::ENGINE_MYSQL) {
+            return 'datetime';
         }
 
         return $sql;

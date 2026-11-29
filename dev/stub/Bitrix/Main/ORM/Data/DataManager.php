@@ -7,14 +7,16 @@ use Bitrix\Main\ORM\Query\Result as QueryResult;
 use PDOException;
 
 /**
- * Harness replacement for \Bitrix\Main\ORM\Data\DataTable. It implements the two
+ * Harness replacement for \Bitrix\Main\ORM\Data\DataManager (v25 kernel;
+ * in older kernels DataTable extends the same class, so naming it after
+ * DataManager matches both). It implements the two
  * calls the module makes — add() and getList() — straight against PostgreSQL,
  * with the same filter/order/limit vocabulary as D7:
  *
  *   getList(['filter' => ['USER_ID' => 1, '>=CREATED_AT' => '2026-01-01 00:00:00'],
  *            'order' => ['CREATED_AT' => 'DESC'], 'limit' => 1])
  */
-abstract class DataTable
+abstract class DataManager
 {
     /** @var array<string, array<string, array{type: string, attributes: array}>> */
     private static array $columnsCache = [];

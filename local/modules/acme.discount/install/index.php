@@ -15,11 +15,10 @@ if (!defined('B_PROLOG_INCLUDED') || B_PROLOG_INCLUDED !== true) {
  */
 class acme_discount_install extends CModule
 {
-    public string $MODULE_ID = 'acme.discount';
-    public string $MODULE_VERSION;
-    public string $MODULE_VERSION_DATE;
-    public string $MODULE_NAME;
-    public string $MODULE_DESCRIPTION;
+    // MODULE_ID / _NAME / _DESCRIPTION / _VERSION(_DATE) are inherited from
+    // CModule as untyped ("var") properties: re-declaring them with a type is a
+    // fatal error in PHP 8, so they are only assigned in the constructor.
+
     /** @var array<int, string> */
     public array $errors = [];
 
@@ -27,6 +26,7 @@ class acme_discount_install extends CModule
     {
         include __DIR__ . '/version.php';
 
+        $this->MODULE_ID = 'acme.discount';
         $this->MODULE_VERSION = $arModuleVersion['VERSION'];
         $this->MODULE_VERSION_DATE = $arModuleVersion['VERSION_DATE'];
         $this->MODULE_NAME = 'Скидки по уникальному коду';
@@ -35,15 +35,22 @@ class acme_discount_install extends CModule
 
     public function Install(): bool
     {
-        $this->InstallDB();
-
+        // Register before creating the table: D7 autoloads lib/ only for modules
+        // that are already known to the kernel.
         RegisterModule($this->MODULE_ID);
+
+        $this->InstallDB();
 
         return empty($this->errors);
     }
 
     public function InstallDB(): bool
     {
+        // The class map of this request was built before the module got
+        // registered, so pull the two classes in explicitly.
+        require_once __DIR__ . '/../lib/Entity/DiscountCodeTable.php';
+        require_once __DIR__ . '/../lib/Entity/SchemaGenerator.php';
+
         $connection = Application::getConnection();
         $engine = self::detectEngine($connection);
 

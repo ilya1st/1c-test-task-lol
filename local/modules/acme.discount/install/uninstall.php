@@ -12,11 +12,17 @@ if (!defined('B_PROLOG_INCLUDED') || B_PROLOG_INCLUDED !== true) {
  */
 class acme_discount_uninstall extends CModule
 {
-    public string $MODULE_ID = 'acme.discount';
+    // $MODULE_ID is inherited untyped from CModule (see install/index.php).
+    public function __construct()
+    {
+        $this->MODULE_ID = 'acme.discount';
+    }
 
     public function UnInstall(): bool
     {
-        $this->UnInstallDB();
+        if (!$this->UnInstallDB()) {
+            return false;
+        }
 
         \Bitrix\Main\Config\Option::delete($this->MODULE_ID);
 
@@ -27,6 +33,10 @@ class acme_discount_uninstall extends CModule
 
     public function UnInstallDB(): bool
     {
+        // Same reason as in the installer: the class map of this request may not
+        // know the module yet (CLI right after install), so require explicitly.
+        require_once __DIR__ . '/../lib/Entity/DiscountCodeTable.php';
+
         try {
             Application::getConnection()->query('DROP TABLE IF EXISTS ' . DiscountCodeTable::TABLE_NAME);
         } catch (Throwable $e) {

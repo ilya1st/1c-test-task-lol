@@ -2,18 +2,23 @@
 
 namespace Acme\Discount\Entity;
 
-use Bitrix\Main\ORM\Data\DataTable;
-use Bitrix\Main\ORM\Field\DatetimeField;
-use Bitrix\Main\ORM\Field\IntegerField;
-use Bitrix\Main\ORM\Field\StringField;
+use Bitrix\Main\ORM\Data\DataManager;
+use Bitrix\Main\ORM\Fields\DatetimeField;
+use Bitrix\Main\ORM\Fields\IntegerField;
+use Bitrix\Main\ORM\Fields\StringField;
 
 /**
  * Storage of the issued discount codes: one row per issued code.
  *
  * Times are kept in UTC (the application writes gmdate() values), which keeps
  * the "1 hour" / "3 hours" windows independent of the DB server time zone.
+ *
+ * DataManager is extended on purpose: Bitrix <= 24 DataTable extends it as
+ * well, while the v25 distribution dropped DataTable entirely (even
+ * Sale\OrderTable now descends from DataManager), so this base class works on
+ * both kernels.
  */
-class DiscountCodeTable extends DataTable
+class DiscountCodeTable extends DataManager
 {
     public const TABLE_NAME = 'acme_discount_code';
 

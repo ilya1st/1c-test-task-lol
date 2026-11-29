@@ -1,6 +1,6 @@
 <?php
 
-namespace Bitrix\Main\ORM\Field;
+namespace Bitrix\Main\ORM\Fields;
 
 class IntegerField extends Field
 {

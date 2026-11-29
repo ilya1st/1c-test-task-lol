@@ -1,6 +1,6 @@
 <?php
 
-namespace Bitrix\Main\ORM\Field;
+namespace Bitrix\Main\ORM\Fields;
 
 /**
  * Base of the harness ORM fields. The real D7 constructor takes (Entity $table,
