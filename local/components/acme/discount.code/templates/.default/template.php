@@ -28,6 +28,8 @@ $sessid = function_exists('bitrix_sessid') ? bitrix_sessid() : '';
     class="acme-discount"
     data-acme-discount
     data-endpoint="<?= htmlspecialchars($arResult['ENDPOINT'], ENT_QUOTES) ?>"
+    data-action-get="<?= htmlspecialchars($arResult['ACTION_GET'] ?? 'getCode', ENT_QUOTES) ?>"
+    data-action-check="<?= htmlspecialchars($arResult['ACTION_CHECK'] ?? 'checkCode', ENT_QUOTES) ?>"
     data-sessid="<?= htmlspecialchars($sessid, ENT_QUOTES) ?>"
     data-code-field="<?= htmlspecialchars($arResult['CODE_FIELD'], ENT_QUOTES) ?>"
     data-messages="<?= htmlspecialchars(json_encode($messages, JSON_UNESCAPED_UNICODE), ENT_QUOTES) ?>"
@@ -163,7 +165,7 @@ $sessid = function_exists('bitrix_sessid') ? bitrix_sessid() : '';
             }
 
             on('issue', function () {
-                return request('getCode').then(function (json) {
+                return request(root.dataset.actionGet || 'getCode').then(function (json) {
                     if (json.status !== 'success') {
                         render('issue', '<p class="acme-discount__error">' + messages.error + '</p>');
                         return;
@@ -180,7 +182,7 @@ $sessid = function_exists('bitrix_sessid') ? bitrix_sessid() : '';
             on('check', function (form) {
                 var input = form.querySelector('[name="' + root.dataset.codeField + '"]');
 
-                return request('checkCode', {code: input ? input.value : ''}).then(function (json) {
+                return request(root.dataset.actionCheck || 'checkCode', {code: input ? input.value : ''}).then(function (json) {
                     if (json.status !== 'success') {
                         render('check', '<p class="acme-discount__error">' + messages.error + '</p>');
                         return;

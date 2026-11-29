@@ -30,6 +30,13 @@ try {
         throw new RuntimeException('Неверная sessid.');
     }
 
+    // Accept both bare ("getCode") and Engine-qualified
+    // ("acme:discount.discount.getCode") action names; the real kernel maps the
+    // qualified form onto this same method.
+    if (strpos($action, '.') !== false) {
+        $action = substr($action, strrpos($action, '.') + 1);
+    }
+
     $method = $action . 'Action';
     if (!preg_match('/^[a-zA-Z]+$/', $action)) {
         throw new RuntimeException('Неизвестный action: ' . $action);

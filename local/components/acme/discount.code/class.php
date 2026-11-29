@@ -32,6 +32,10 @@ class AcmeDiscountCodeComponent extends CBitrixComponent
                 ?: '/bitrix/services/acme/discount/discount.php',
             'CODE_FIELD' => trim((string)($arParams['CODE_FIELD_NAME'] ?? ''))
                 ?: 'acme_discount_code',
+            // Plain method names: the module's service entry dispatches straight
+            // onto the controller (see local/modules/acme.discount/services).
+            'ACTION_GET' => trim((string)($arParams['ACTION_GET'] ?? '')) ?: 'getCode',
+            'ACTION_CHECK' => trim((string)($arParams['ACTION_CHECK'] ?? '')) ?: 'checkCode',
         ];
     }
 
@@ -59,6 +63,8 @@ class AcmeDiscountCodeComponent extends CBitrixComponent
         $this->arResult = [
             'ENDPOINT' => $this->arParams['ENDPOINT'],
             'CODE_FIELD' => $this->arParams['CODE_FIELD'],
+            'ACTION_GET' => $this->arParams['ACTION_GET'],
+            'ACTION_CHECK' => $this->arParams['ACTION_CHECK'],
             'REUSE_HOURS' => $this->hours($this->provider()->reuseTtl()),
             'VALIDITY_HOURS' => $this->hours($this->provider()->validityTtl()),
             'RESULT' => $this->handlePostFallback(),

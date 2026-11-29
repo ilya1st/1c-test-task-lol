@@ -12,8 +12,12 @@ abstract class Controller
     /** @var array<string, mixed> */
     protected array $requestParams = [];
 
-    public function __construct(array $params = [])
+    /**
+     * Mirrors the kernel signature __construct(?HttpRequest $request = null);
+     * left untyped so the harness may pass nothing or a plain parameter array.
+     */
+    public function __construct($request = null)
     {
-        $this->requestParams = $params;
+        $this->requestParams = is_array($request) ? $request : [];
     }
 }

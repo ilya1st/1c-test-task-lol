@@ -21,9 +21,9 @@ class DiscountController extends Controller
 {
     private DiscountProvider $provider;
 
-    public function __construct(array $params = [])
+    public function __construct(?\Bitrix\Main\HttpRequest $request = null)
     {
-        parent::__construct($params);
+        parent::__construct($request);
 
         $this->provider = new DiscountProvider();
     }
