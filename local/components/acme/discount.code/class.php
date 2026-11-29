@@ -39,6 +39,15 @@ class AcmeDiscountCodeComponent extends CBitrixComponent
     {
         global $APPLICATION;
 
+        // The kernel autoloads a module's classes only after includeModule();
+        // the standalone harness treats it as a no-op. A literal id is used on
+        // purpose: DiscountProvider::MODULE_ID would need that class loaded.
+        if (!\Bitrix\Main\Loader::includeModule('acme.discount')) {
+            $APPLICATION->ThrowException('Модуль acme.discount не установлен.');
+
+            return;
+        }
+
         if (!CurrentUser::isAuthorized()) {
             // Standard Bitrix behaviour: send the visitor to the login form and
             // bring him back to this page.

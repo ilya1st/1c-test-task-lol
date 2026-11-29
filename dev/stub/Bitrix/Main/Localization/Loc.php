@@ -1,6 +1,6 @@
 <?php
 
-namespace Bitrix;
+namespace Bitrix\Main\Localization;
 
 /**
  * Harness replacement for \Bitrix\Loc. loadMessages() walks the ancestors of the

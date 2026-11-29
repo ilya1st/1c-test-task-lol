@@ -41,6 +41,15 @@ class acme_discount_install extends CModule
 
         $this->InstallDB();
 
+        // Engine service entry points live in the docroot (kernel convention,
+        // see bitrix/modules/sale/install/index.php).
+        CopyDirFiles(
+            __DIR__ . '/services',
+            $_SERVER['DOCUMENT_ROOT'] . '/bitrix/services',
+            true,
+            true
+        );
+
         return empty($this->errors);
     }
 
