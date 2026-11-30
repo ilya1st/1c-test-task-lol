@@ -30,6 +30,43 @@ PostgreSQL — на хосте (`127.0.0.1:5432`, `postgres`/`postgres`); из �
 docker-compose run --rm -T test </dev/null
 ```
 
+## Прогон на реальном Битриксе
+
+Зелёные тесты на стенде `dev/` не означают, что работает на CMS: все найденные баги
+(designer-уровня API ядра) стенд не ловил. Правки, которые трогают ORM/DDL/Engine,
+прогонять здесь. Площадка — настоящая Business v25 (encode) в `~/bitrix-test`,
+`http://127.0.0.1:8088`; она вне репозитория, как и подробности её сборки
+(`test-bitrix-environment.md`, тоже не в гите).
+
+```bash
+# деплой local/ — каталог репозитория к площадке НЕ примонтирован, без этого правки не видны
+docker run --rm -v ~/bitrix-test/docroot:/mnt -v /home/iazarov/test1/local:/src:ro \
+    bitrix-test_app sh -c 'rm -rf /mnt/local && cp -r /src /mnt/local && chown -R 33:33 /mnt/local'
+
+# пересоздать модуль (uninstall+install, пересоздаёт таблицу и печатает SHOW COLUMNS)
+docker-compose -f ~/bitrix-test/docker-compose.yml exec -T app php \
+    < ~/bitrix-test/tools/reinstall_acme.php
+
+# структура таблицы
+docker exec bitrix-test_db_1 mariadb -ubitrix -pbitrix bitrix -e 'SHOW CREATE TABLE acme_discount_code\G'
+```
+
+Главный инструмент — CLI-проба к ядру: скрипт с
+`$_SERVER["DOCUMENT_ROOT"]="/var/www/html"; define("NOT_CHECK_PERMISSIONS",true);
+require ".../prolog_before.php";` на stdin в `exec -T app php`. Он даёт настоящий
+exception вместо гадания по тексту UI; тем же способом зондируются поля и API ядра
+(так выяснили культурный формат дат и отсутствие `getAttributes()`).
+
+E2E: страница `/discount/`, вход формой (`admin`/`admin123`, `user1..user3`/`123456`),
+далее curl с `sessid` со страницы (`data-sessid`) на
+`/bitrix/services/acme/discount/discount.php?action=getCode|checkCode` и те же кнопки
+без JS. Можно кликом вживую через CDP Chromium (:9222): найти кнопку по тексту,
+`.click()`, прочитать `innerText` обёртки `.acme-discount`.
+
+Грабли площадки: вкладка, открытая до деплоя, показывает «Не получилось» из-за
+устаревшего `sessid` (перезагрузить страницу); файлы в `docroot` — только `33:33`;
+`sessid` нужен и AJAX, и no-JS; временные `tmp_probe*.php` в docroot удалять за собой.
+
 ## Карта кода
 
 | Где | Что |
@@ -117,20 +154,16 @@ AJAX идёт через контроллер, no-JS — через компон
   `sessid` проверяется и в AJAX, и в no-JS-ветке.
 * После починки datetime-границы прогон повторён на реальном Битрикс: curl (выдача,
   повтор → тот же код, свой/чужой/просроченный код, no-JS POST) и кликами в браузере
-  через CDP («Ваша скидка — 47 %», «Скидка недоступна» для чужого кода). Внимание:
-  вкладка, открытая до деплоя, показывает «Не получилось» из-за устаревшего `sessid` —
-  страницу надо перезагрузить.
+  через CDP («Ваша скидка — 47 %», «Скидка недоступна» для чужого кода).
 * Линт всех PHP-файлов (`php -l`) чистый; `db/schema.postgresql.sql` — вывод
   `bin/migrate.php --print`, то есть сгенерирован из ORM-мапа.
 
 ## Статус по пунктам задания
 
 Функционал, скрипты структуры/данных и `README.md` — готовы. Пункт «поставить решение
-из дистрибутива» отработан на настоящей CMS: Business-сборка (encode) развёрнута в
-`~/bitrix-test` (MariaDB + php8.2-apache + ionCube, порт 8088), решение
-«Интернет-магазин» установлено мастером, модуль `acme.discount` поставлен нашим
-инсталлятором, пользователи user1..user3 / 123456 созданы. Хarness-скрипты прогона —
-`~/bitrix-test/tools/*.php`. URL сервиса в реальной установке настраивается параметром
+из дистрибутива» отработан на настоящей CMS: решение «Интернет-магазин» установлено
+мастером, модуль `acme.discount` поставлен нашим инсталлятором (площадка — см.
+«Прогон на реальном Битриксе»). URL сервиса в реальной установке настраивается параметром
 компонента `ENDPOINT`, код при этом не меняется.
 
 ## Соглашения

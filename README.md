@@ -166,6 +166,46 @@ URL сервиса задаётся параметром `ENDPOINT`: в D7 пу�
 ядра, а здесь он вынесен в конфигурацию. Если запрос уходит с 404 — достаточно
 поправить параметр, код компонента не меняется.
 
+## Прогон на настоящем Битриксе (локальная площадка)
+
+Задание требует поставить решение из дистрибутива, поэтому рядом с демо-стендом
+поднята настоящая CMS: «Управление сайтом — Бизнес» (encode-сборка v25) на MariaDB,
+php 8.2-apache + ionCube, порт **8088**. Она живёт в `~/bitrix-test` — вне этого
+репозитория, чтобы дистрибутив (~400 МБ) не попадал в git.
+
+```bash
+docker-compose -f ~/bitrix-test/docker-compose.yml up -d --build   # площадка целиком
+docker-compose -f ~/bitrix-test/docker-compose.yml ps              # app + db (healthy)
+```
+
+Дальше — деплой нашего кода и пересоздание модуля:
+
+```bash
+# local/ (модуль + компонент): каталог репозитория к площадке не примонтирован
+docker run --rm -v ~/bitrix-test/docroot:/mnt -v /home/iazarov/test1/local:/src:ro \
+    bitrix-test_app sh -c 'rm -rf /mnt/local && cp -r /src /mnt/local && chown -R 33:33 /mnt/local'
+
+# uninstall + install модуля: пересоздаёт таблицу и печатает SHOW COLUMNS
+docker-compose -f ~/bitrix-test/docker-compose.yml exec -T app php \
+    < ~/bitrix-test/tools/reinstall_acme.php
+```
+
+Страница — `http://127.0.0.1:8088/discount/`, вход штатной формой Битрикса:
+`admin` / `admin123`, демо-покупатели `user1..user3` / `123456` (пересоздание —
+`~/bitrix-test/tools/create_users.php`). В `.settings.php` включён `'debug' => true`,
+поэтому страница с ошибкой печатает настоящий exception. Проверка структуры:
+
+```bash
+docker exec bitrix-test_db_1 mariadb -ubitrix -pbitrix bitrix \
+    -e 'SHOW CREATE TABLE acme_discount_code\G'   # varchar(32), DEFAULT current_timestamp()
+```
+
+Сценарий проверки: выдача → повтор в тот же час даёт тот же код → свой код принимается
+(и в грязном вводе) → чужой или старше 3 часов → «Скидка недоступна» → те же кнопки без
+JavaScript. Полный разбор площадки — образ, ионКьюб, доступ к БД, CLI-пробы к ядру,
+прогон через браузер и её собственные грабли — в `test-bitrix-environment.md` (файл не
+в гите, лежит в корне репозитория).
+
 ## Что можно проверить руками
 
 `bin/seed.php` выдаёт три кода, которые покрывают все ветки правил сразу:

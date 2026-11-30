@@ -1,2 +1,4 @@
 /.phpunit.cache/
 /vendor/
+# Заметки о локальной площадке с настоящим Битриксом (~/bitrix-test) — не для репозитория
+/test-bitrix-environment.md
