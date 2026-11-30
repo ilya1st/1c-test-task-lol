@@ -5,6 +5,7 @@ namespace Acme\Discount\Service;
 use Acme\Discount\Entity\DiscountCodeTable;
 use Acme\Discount\Model\DiscountCode;
 use Bitrix\Main\Config\Option;
+use Bitrix\Main\Type\DateTime as BitrixDateTime;
 use DateTimeImmutable;
 use InvalidArgumentException;
 
@@ -98,7 +99,9 @@ final class DiscountProvider
         $row = DiscountCodeTable::getList([
             'filter' => [
                 'USER_ID' => $userId,
-                '>=CREATED_AT' => gmdate('Y-m-d H:i:s', time() - $ttlSeconds),
+                // A string here would be parsed by the ORM in the site culture
+                // format and silently match every row — see databaseMoment().
+                '>=CREATED_AT' => self::databaseMoment($this->momentInThePast($ttlSeconds)),
             ],
             'order' => ['CREATED_AT' => 'DESC', 'ID' => 'DESC'],
             'limit' => 1,
@@ -113,14 +116,14 @@ final class DiscountProvider
             $code = $this->generateCode();
             $percent = random_int(self::MIN_PERCENT, self::MAX_PERCENT);
             // Written explicitly instead of relying on the column default: the
-            // object returned to the caller then carries the same timestamp.
-            $createdAt = gmdate('Y-m-d H:i:s');
+            // object returned to the caller then carries the same instant.
+            $createdAt = new DateTimeImmutable('@' . time());
 
             $result = DiscountCodeTable::add([
                 'USER_ID' => $userId,
                 'CODE' => $code,
                 'DISCOUNT_PERCENT' => $percent,
-                'CREATED_AT' => $createdAt,
+                'CREATED_AT' => self::databaseMoment($createdAt),
             ]);
 
             if ($result->isSuccess()) {
@@ -129,7 +132,7 @@ final class DiscountProvider
                     $userId,
                     $code,
                     $percent,
-                    new DateTimeImmutable($createdAt . 'Z')
+                    $createdAt
                 );
             }
             // A failed insert means the random code already existed (unique
@@ -158,5 +161,20 @@ final class DiscountProvider
     private function momentInThePast(int $seconds): DateTimeImmutable
     {
         return new DateTimeImmutable('@' . (time() - $seconds));
+    }
+
+    /**
+     * An instant in the form the ORM accepts.
+     *
+     * A datetime column is written and filtered through Bitrix\Main\Type\DateTime
+     * instead of a string: the shipped ORM parses strings in the culture format of
+     * the site ("30.11.2025 13:53:20" on a Russian installation), so an ISO value
+     * either dies in the validation of add() or matches every row of a filter. An
+     * object carries the instant itself, which also makes the windows independent
+     * of the site time zone.
+     */
+    private static function databaseMoment(DateTimeImmutable $moment): BitrixDateTime
+    {
+        return BitrixDateTime::createFromTimestamp($moment->getTimestamp());
     }
 }

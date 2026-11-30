@@ -10,8 +10,10 @@ use Bitrix\Main\ORM\Fields\StringField;
 /**
  * Storage of the issued discount codes: one row per issued code.
  *
- * Times are kept in UTC (the application writes gmdate() values), which keeps
- * the "1 hour" / "3 hours" windows independent of the DB server time zone.
+ * CREATED_AT is an instant, never a wall clock: DiscountProvider hands the ORM
+ * Bitrix\Main\Type\DateTime objects and reads timestamps back, so the "1 hour" /
+ * "3 hours" windows do not depend on the time zone of the site or of the DB
+ * server (the kernel stores the local time of the site it was written on).
  *
  * DataManager is extended on purpose: Bitrix <= 24 DataTable extends it as
  * well, while the v25 distribution dropped DataTable entirely (even
@@ -40,11 +42,15 @@ class DiscountCodeTable extends DataManager
             new IntegerField('USER_ID', ['required' => true, 'nullable' => false]),
             new StringField('CODE', ['required' => true, 'nullable' => false, 'size' => 32]),
             new IntegerField('DISCOUNT_PERCENT', ['required' => true, 'nullable' => false]),
-            new DatetimeField('CREATED_AT', [
-                'required' => true,
-                'nullable' => false,
-                'default_value' => 'CURRENT_TIMESTAMP',
-            ]),
+            // No 'default_value' here on purpose: the shipped ORM applies field
+            // defaults in Entity::createObject() before the values of add() are
+            // set, and DatetimeField::cast() reads a PHP default as a date — so
+            // 'CURRENT_TIMESTAMP' as an attribute dies with "Incorrect
+            // date/time". The column still gets DEFAULT CURRENT_TIMESTAMP:
+            // SchemaGenerator emits it for every datetime column. DiscountProvider
+            // writes the timestamp explicitly, so the DDL default is only a
+            // safety net for rows inserted by hand.
+            new DatetimeField('CREATED_AT', ['required' => true, 'nullable' => false]),
         ];
     }
 

@@ -132,6 +132,24 @@ final class DiscountProviderTest extends DatabaseTestCase
         self::assertNull($this->provider->check('AAAAAAAA', self::ALICE));
     }
 
+    /**
+     * The shipped ORM writes and reads datetime columns as objects of the
+     * culture format, which used to shift or break the stored moment. An issued
+     * discount must come back as exactly the same instant.
+     */
+    public function testIssuedDiscountKeepsItsInstantThroughTheOrm(): void
+    {
+        $issued = $this->provider->issueForUser(self::ALICE);
+
+        $readBack = $this->provider->check($issued->code(), self::ALICE);
+
+        self::assertNotNull($readBack, 'A freshly issued code must be accepted.');
+        self::assertSame(
+            $issued->createdAt()->getTimestamp(),
+            $readBack->createdAt()->getTimestamp()
+        );
+    }
+
     public function testIssueRejectsAnonymousUserId(): void
     {
         $this->expectException(\InvalidArgumentException::class);

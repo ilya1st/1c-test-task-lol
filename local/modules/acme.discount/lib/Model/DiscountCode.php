@@ -32,7 +32,7 @@ final class DiscountCode
 
     /**
      * @param array{ID?: int|string, USER_ID?: int|string, CODE?: string,
-     *              DISCOUNT_PERCENT?: int|string, CREATED_AT?: string} $row
+     *              DISCOUNT_PERCENT?: int|string, CREATED_AT?: mixed} $row
      */
     public static function fromRow(array $row): self
     {
@@ -41,7 +41,7 @@ final class DiscountCode
             (int)$row['USER_ID'],
             (string)$row['CODE'],
             (int)$row['DISCOUNT_PERCENT'],
-            self::parseDate((string)$row['CREATED_AT'])
+            self::moment($row['CREATED_AT'] ?? '')
         );
     }
 
@@ -83,10 +83,28 @@ final class DiscountCode
         return $this->createdAt < $moment;
     }
 
+    /**
+     * CREATED_AT of a database row as an instant.
+     *
+     * The shipped ORM hands back a Bitrix\Main\Type\DateTime object for a
+     * datetime column, and that object is not a \DateTimeInterface: casting it
+     * to a string renders the culture format ("30.11.2025 13:53:20"), which is
+     * not what PHP parses back. So an object is asked for its timestamp, and
+     * only a plain string (the harness, raw SQL) goes through parseDate().
+     */
+    private static function moment(mixed $value): DateTimeImmutable
+    {
+        if (is_object($value) && method_exists($value, 'getTimestamp')) {
+            return new DateTimeImmutable('@' . $value->getTimestamp());
+        }
+
+        return self::parseDate((string)$value);
+    }
+
     private static function parseDate(string $value): DateTimeImmutable
     {
-        // Columns are read back as "2026-11-28 19:04:05" (UTC, see the table
-        // comment); a timezone suffix is accepted too.
+        // A naive column value ("2026-11-28 19:04:05") is written in UTC, see
+        // the table comment; a timezone suffix is accepted too.
         $normalized = str_replace(' ', 'T', substr($value, 0, 19));
 
         return new DateTimeImmutable($normalized . 'Z');

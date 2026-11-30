@@ -9,11 +9,13 @@ use RuntimeException;
  * PostgreSQL, so the Bitrix installer (install/index.php) and bin/migrate.php
  * of the standalone demo create exactly the same structure.
  *
- * Field attributes are read through the ORM field objects; when an attribute is
- * not exposed by the running ORM version the generator falls back to the
- * convention below (a column named ID is the serial primary key, everything
- * else stays nullable). The application always writes every column explicitly,
- * so a missing DEFAULT never affects behaviour.
+ * Field values are read from the ORM field objects: the shipped kernel exposes
+ * size/nullability/default through getSize()/isNullable()/getDefaultValue() and
+ * not through getAttributes(), so a method always wins over an attribute. When
+ * neither answers, the generator falls back to the convention below (a column
+ * named ID is the serial primary key, everything else stays nullable). The
+ * application always writes every column explicitly, so a missing DEFAULT never
+ * affects behaviour.
  */
 final class SchemaGenerator
 {
@@ -26,6 +28,9 @@ final class SchemaGenerator
         'StringField' => 'varchar',
         'DatetimeField' => 'timestamp',
     ];
+
+    /** Fallback length of a varchar column, same as the ORM and MySQL default. */
+    private const DEFAULT_VARCHAR_SIZE = 255;
 
     /**
      * @return array<int, string> CREATE TABLE followed by the index statements.
@@ -122,25 +127,69 @@ final class SchemaGenerator
         } elseif ($isPrimary) {
             $definition .= sprintf('%s NOT NULL AUTO_INCREMENT PRIMARY KEY', $type);
         } else {
-            $definition .= self::plainType($shortName, $type, $attributes, $engine);
+            $definition .= self::plainType($shortName, $type, $field, $attributes, $engine);
             if (!$nullable) {
                 $definition .= ' NOT NULL';
             }
-            $default = $attributes['default_value'] ?? null;
-            if ($default !== null && $engine === self::ENGINE_POSTGRESQL) {
+            $default = self::sqlDefault($shortName, $attributes);
+            if ($default !== null) {
                 $definition .= ' DEFAULT ' . $default;
-            } elseif ($default !== null) {
-                $definition .= sprintf(' DEFAULT %s', $shortName === 'DatetimeField' ? 'CURRENT_TIMESTAMP' : "'{$default}'");
             }
         }
 
         return $definition;
     }
 
-    private static function plainType(string $shortName, string $sql, array $attributes, string $engine): string
+    /**
+     * SQL text of the column DEFAULT, or null when the column gets none.
+     *
+     * A datetime column always defaults to CURRENT_TIMESTAMP by convention: the
+     * ORM applies PHP field defaults before the values passed to add() (see
+     * Entity::createObject), so 'default_value' => 'CURRENT_TIMESTAMP' in
+     * getMap() is not an option — DatetimeField::cast() would try to parse it as
+     * a date. The DDL default stays purely database-side; DiscountProvider
+     * writes CREATED_AT itself.
+     */
+    private static function sqlDefault(string $shortName, array $attributes): ?string
     {
+        if ($shortName === 'DatetimeField') {
+            return 'CURRENT_TIMESTAMP';
+        }
+
+        $value = $attributes['default_value'] ?? null;
+        if ($value === null) {
+            return null;
+        }
+
+        // Numeric defaults go in bare, everything else is a string literal.
+        return is_numeric($value) ? (string)$value : "'" . str_replace("'", "''", (string)$value) . "'";
+    }
+
+    /**
+     * Declared length of a string column: getSize() is the only place where the
+     * shipped ORM keeps it, getAttributes() is what harness/array fields have.
+     */
+    private static function fieldSize(object $field, array $attributes): int
+    {
+        if (method_exists($field, 'getSize')) {
+            $size = (int)$field->getSize();
+            if ($size > 0) {
+                return $size;
+            }
+        }
+
+        return (int)($attributes['size'] ?? self::DEFAULT_VARCHAR_SIZE);
+    }
+
+    private static function plainType(
+        string $shortName,
+        string $sql,
+        object $field,
+        array $attributes,
+        string $engine
+    ): string {
         if ($shortName === 'StringField') {
-            return sprintf('varchar(%d)', (int)($attributes['size'] ?? 255));
+            return sprintf('varchar(%d)', self::fieldSize($field, $attributes));
         }
 
         // MySQL TIMESTAMP is both limited to 2038 and silently rewrites the

@@ -80,6 +80,33 @@ final class SchemaGeneratorTest extends TestCase
         self::assertStringNotContainsString('LOOSE integer NOT NULL', $statements[0]);
     }
 
+    /**
+     * Same story for the declared length and the default of a datetime column:
+     * the shipped ORM answers them through getSize() and not at all, so reading
+     * attributes silently produced varchar(255) with no DEFAULT on the real v25.
+     */
+    public function testVarcharSizeAndDatetimeDefaultComeFromMethodsNotAttributes(): void
+    {
+        $mysql = SchemaGenerator::createStatements(OrmLikeTable::class, SchemaGenerator::ENGINE_MYSQL);
+
+        self::assertStringContainsString('CODE varchar(32) NOT NULL', $mysql[0]);
+        self::assertStringContainsString(
+            'CREATED_AT datetime NOT NULL DEFAULT CURRENT_TIMESTAMP',
+            $mysql[0]
+        );
+
+        $postgresql = SchemaGenerator::createStatements(
+            OrmLikeTable::class,
+            SchemaGenerator::ENGINE_POSTGRESQL
+        );
+
+        self::assertStringContainsString('"CODE" varchar(32) NOT NULL', $postgresql[0]);
+        self::assertStringContainsString(
+            '"CREATED_AT" timestamp NOT NULL DEFAULT CURRENT_TIMESTAMP',
+            $postgresql[0]
+        );
+    }
+
     public function testDropStatement(): void
     {
         self::assertSame(
@@ -90,7 +117,8 @@ final class SchemaGeneratorTest extends TestCase
 }
 
 /**
- * Table stub whose fields mimic the shipped ORM (see Tests\Orm\IntegerField).
+ * Table stub whose fields mimic the shipped ORM (see Tests\Orm\*): every value
+ * the generator needs is answered by a method, getAttributes() stays empty.
  */
 final class OrmLikeTable
 {
@@ -105,6 +133,8 @@ final class OrmLikeTable
         return [
             new \Tests\Orm\IntegerField('STRICT', false),
             new \Tests\Orm\IntegerField('LOOSE', true),
+            new \Tests\Orm\StringField('CODE', 32, false),
+            new \Tests\Orm\DatetimeField('CREATED_AT', false),
         ];
     }
 

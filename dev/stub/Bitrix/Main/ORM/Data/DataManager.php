@@ -4,6 +4,7 @@ namespace Bitrix\Main\ORM\Data;
 
 use Bitrix\Main\Application;
 use Bitrix\Main\ORM\Query\Result as QueryResult;
+use Bitrix\Main\Type\DateTime as BitrixDateTime;
 use PDOException;
 
 /**
@@ -43,7 +44,7 @@ abstract class DataManager
                 continue;
             }
             $names[] = '"' . $column . '"';
-            $values[] = $value;
+            $values[] = self::toDatabaseValue($columns[$column]['type'], $value);
         }
 
         if ($names === []) {
@@ -100,7 +101,7 @@ abstract class DataManager
             }
 
             $sql .= ($values === [] ? ' WHERE ' : ' AND ') . '"' . $column . '" ' . $operator . ' ?';
-            $values[] = $value;
+            $values[] = self::toDatabaseValue($columns[$column]['type'], $value);
         }
 
         $order = [];
@@ -120,7 +121,9 @@ abstract class DataManager
             $sql .= ' OFFSET ' . (int)$params['offset'];
         }
 
-        return new QueryResult(Application::getConnection()->query($sql, $values)->fetchAll());
+        $rows = Application::getConnection()->query($sql, $values)->fetchAll();
+
+        return new QueryResult(self::hydrateRows($rows, $columns));
     }
 
     /** @return array<string, array{type: string, attributes: array}> */
@@ -153,6 +156,36 @@ abstract class DataManager
         }
 
         return $keys;
+    }
+
+    /**
+     * Mirrors DatetimeField::convertValueToDb() of the kernel: a datetime value
+     * arrives as Bitrix\Main\Type\DateTime and is stored as text.
+     */
+    private static function toDatabaseValue(string $type, mixed $value): mixed
+    {
+        if ($type === 'datetime' && is_object($value) && method_exists($value, 'getTimestamp')) {
+            return gmdate('Y-m-d H:i:s', $value->getTimestamp());
+        }
+
+        return $value;
+    }
+
+    /**
+     * Mirrors DatetimeField::convertValueFromDb(): the kernel hands a datetime
+     * column back as an object, never as a string. Harness columns hold UTC.
+     */
+    private static function hydrateRows(array $rows, array $columns): array
+    {
+        foreach ($rows as &$row) {
+            foreach ($columns as $name => $column) {
+                if ($column['type'] === 'datetime' && isset($row[$name]) && is_string($row[$name])) {
+                    $row[$name] = BitrixDateTime::createFromTimestamp(strtotime($row[$name] . ' UTC'));
+                }
+            }
+        }
+
+        return $rows;
     }
 
     /** @return array{0: string, 1: string} operator (possibly empty) and column */
